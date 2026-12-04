@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.7 - 2026-12-04
+
+### Main changes
+
+- Add Start with Windows to Settings → Saved images. It is the same switch as setup's Start with Windows option, and an upgrade keeps your choice. The app no longer puts a shortcut in the Startup folder: an existing one is replaced by the setting on upgrade or when you save it.
+
 ## 1.8.6 - 2026-12-04
 
 ### Main changes

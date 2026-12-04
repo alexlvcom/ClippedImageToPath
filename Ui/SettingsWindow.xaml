@@ -61,6 +61,19 @@
               </Border>
             </StackPanel>
           </Border>
+          <Border Style="{StaticResource Card}" Margin="0,16,0,0">
+            <Border Style="{StaticResource FirstCardRow}" MouseLeftButtonUp="Row_Click" Background="Transparent"
+                    ToolTip="Start Clipped Image to Path when you sign in to Windows.">
+              <DockPanel>
+                <CheckBox x:Name="StartWithWindows" DockPanel.Dock="Right" Style="{StaticResource ToggleSwitch}"
+                          AutomationProperties.Name="Start Clipped Image to Path with Windows"/>
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Text="Start Clipped Image to Path with Windows"/>
+                  <TextBlock Text="Starts in the tray when you sign in" Style="{StaticResource MutedText}"/>
+                </StackPanel>
+              </DockPanel>
+            </Border>
+          </Border>
         </StackPanel>
       </TabItem>
 

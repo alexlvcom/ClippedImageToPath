@@ -35,37 +35,45 @@ Name: startup; Description: "Start with Windows"; Flags: unchecked
 [Files]
 Source: "..\publish\installer\*"; DestDir: "{app}"; Excludes: "*.pdb"; Flags: ignoreversion recursesubdirs createallsubdirs
 
+[InstallDelete]
+; Setup up to 1.8.6 made "Start with Windows" a Startup-folder shortcut. Autostart is now only the
+; Run value that Settings manages too (see [Code]).
+Type: files; Name: "{userstartup}\Clipped Image to Path.lnk"
+Type: files; Name: "{userstartup}\ClippedImageToPath.lnk"
+Type: files; Name: "{commonstartup}\Clipped Image to Path.lnk"
+
 [Icons]
 Name: "{autoprograms}\Clipped Image to Path"; Filename: "{app}\ClippedImageToPath.exe"
 Name: "{autodesktop}\Clipped Image to Path"; Filename: "{app}\ClippedImageToPath.exe"; Tasks: desktopicon
-Name: "{autostartup}\Clipped Image to Path"; Filename: "{app}\ClippedImageToPath.exe"; Tasks: startup
 
 [Run]
 Filename: "{app}\ClippedImageToPath.exe"; Description: "Start Clipped Image to Path"; Flags: nowait postinstall skipifsilent
 Filename: "{app}\ClippedImageToPath.exe"; Flags: nowait; Check: RestartSilently
 
 [Code]
+const
+  RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
+  RunValue = 'ClippedImageToPath';
+
 var
   WasRunning: Boolean;
   AutostartWasOn: Boolean;
   TasksPageShown: Boolean;
 
-function StartupShortcutExists: Boolean;
-begin
-  Result := FileExists(ExpandConstant('{userstartup}\Clipped Image to Path.lnk'))
-    or FileExists(ExpandConstant('{commonstartup}\Clipped Image to Path.lnk'));
-end;
-
+{ Autostart is on when the Run value or an older setup's Startup shortcut exists. }
 procedure InitializeWizard;
 begin
-  AutostartWasOn := StartupShortcutExists;
+  AutostartWasOn := RegValueExists(HKCU, RunKey, RunValue)
+    or FileExists(ExpandConstant('{userstartup}\Clipped Image to Path.lnk'))
+    or FileExists(ExpandConstant('{userstartup}\ClippedImageToPath.lnk'))
+    or FileExists(ExpandConstant('{commonstartup}\Clipped Image to Path.lnk'));
 end;
 
 function TasksOnCommandLine: Boolean; forward;
 
-{ The startup task mirrors whether the shortcut exists now, not the selection remembered from
-  the last install: a shortcut the user removed must stay removed after an upgrade. Silent
-  setup passes through this page too; an explicit /TASKS or /MERGETASKS wins. }
+{ The task mirrors the current state, not the selection remembered from the last install:
+  autostart turned off in Settings must stay off after an upgrade. Silent setup passes
+  through this page too; an explicit /TASKS or /MERGETASKS wins over the current state. }
 procedure CurPageChanged(CurPageID: Integer);
 begin
   if (CurPageID = wpSelectTasks) and not TasksPageShown then
@@ -97,7 +105,6 @@ begin
   end;
 end;
 
-{ [Icons] only creates the shortcut; an unselected startup task has to remove it here. }
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   Wanted: Boolean;
@@ -105,17 +112,17 @@ begin
   if CurStep <> ssPostInstall then
     Exit;
 
+  { Fallback for a run that never reached the tasks page: keep the current state. }
   if TasksPageShown or TasksOnCommandLine then
     Wanted := WizardIsTaskSelected('startup')
   else
     Wanted := AutostartWasOn;
 
   Log(Format('Autostart was on: %d; tasks page shown: %d; wanted: %d.', [Ord(AutostartWasOn), Ord(TasksPageShown), Ord(Wanted)]));
-  if not Wanted then
-  begin
-    DeleteFile(ExpandConstant('{userstartup}\Clipped Image to Path.lnk'));
-    DeleteFile(ExpandConstant('{commonstartup}\Clipped Image to Path.lnk'));
-  end;
+  if Wanted then
+    RegWriteStringValue(HKCU, RunKey, RunValue, '"' + ExpandConstant('{app}\ClippedImageToPath.exe') + '"')
+  else
+    RegDeleteValue(HKCU, RunKey, RunValue);
 end;
 
 { Interactive setup always offers the checked Start checkbox; silent setup restarts a previously running app. }
@@ -164,4 +171,7 @@ begin
   if CurUninstallStep = usAppMutexCheck then
     if not StopApplication then
       RaiseException('Clipped Image to Path did not respond to the shutdown request. No application files have been removed.');
+
+  if CurUninstallStep = usPostUninstall then
+    RegDeleteValue(HKCU, RunKey, RunValue);
 end;
