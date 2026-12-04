@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.8.6 - 2026-12-04
+
+### Main changes
+
+- Fix a memory leak: every clipboard image kept its full pixel data in memory, so the app grew by gigabytes over days of screenshots.
+- Fix memory growth while idle: after each screenshot the app now frees the large image buffers it used. They used to stay until the next full garbage collection, which an idle tray app rarely reaches (1.4 GB after two days).
+
+### Other updates
+
+- Updating no longer turns Start with Windows back on after you removed it. Setup now selects its Start with Windows option only when the startup shortcut exists.
+
 ## 1.8.5 - 2026-11-03
 
 ### Other updates

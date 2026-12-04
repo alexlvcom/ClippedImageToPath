@@ -47,6 +47,76 @@ Filename: "{app}\ClippedImageToPath.exe"; Flags: nowait; Check: RestartSilently
 [Code]
 var
   WasRunning: Boolean;
+  AutostartWasOn: Boolean;
+  TasksPageShown: Boolean;
+
+function StartupShortcutExists: Boolean;
+begin
+  Result := FileExists(ExpandConstant('{userstartup}\Clipped Image to Path.lnk'))
+    or FileExists(ExpandConstant('{commonstartup}\Clipped Image to Path.lnk'));
+end;
+
+procedure InitializeWizard;
+begin
+  AutostartWasOn := StartupShortcutExists;
+end;
+
+function TasksOnCommandLine: Boolean; forward;
+
+{ The startup task mirrors whether the shortcut exists now, not the selection remembered from
+  the last install: a shortcut the user removed must stay removed after an upgrade. Silent
+  setup passes through this page too; an explicit /TASKS or /MERGETASKS wins. }
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if (CurPageID = wpSelectTasks) and not TasksPageShown then
+  begin
+    TasksPageShown := True;
+    if TasksOnCommandLine then
+      Exit;
+    if AutostartWasOn then
+      WizardSelectTasks('startup')
+    else
+      WizardSelectTasks('!startup');
+  end;
+end;
+
+function TasksOnCommandLine: Boolean;
+var
+  I: Integer;
+  Param: String;
+begin
+  Result := False;
+  for I := 1 to ParamCount do
+  begin
+    Param := Uppercase(ParamStr(I));
+    if (Pos('/TASKS=', Param) = 1) or (Pos('/MERGETASKS=', Param) = 1) then
+    begin
+      Result := True;
+      Exit;
+    end;
+  end;
+end;
+
+{ [Icons] only creates the shortcut; an unselected startup task has to remove it here. }
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  Wanted: Boolean;
+begin
+  if CurStep <> ssPostInstall then
+    Exit;
+
+  if TasksPageShown or TasksOnCommandLine then
+    Wanted := WizardIsTaskSelected('startup')
+  else
+    Wanted := AutostartWasOn;
+
+  Log(Format('Autostart was on: %d; tasks page shown: %d; wanted: %d.', [Ord(AutostartWasOn), Ord(TasksPageShown), Ord(Wanted)]));
+  if not Wanted then
+  begin
+    DeleteFile(ExpandConstant('{userstartup}\Clipped Image to Path.lnk'));
+    DeleteFile(ExpandConstant('{commonstartup}\Clipped Image to Path.lnk'));
+  end;
+end;
 
 { Interactive setup always offers the checked Start checkbox; silent setup restarts a previously running app. }
 function RestartSilently: Boolean;
