@@ -19,8 +19,10 @@ folder is `%LOCALAPPDATA%\Programs\Clipped Image to Path` for your account.
 This does not require administrator approval. You can choose an all-users install
 in Program Files instead, which requires administrator approval.
 
-The installer adds a Start menu shortcut. Desktop and **Start with Windows** shortcuts are
-optional. Start the app from the Start menu; it runs in the system tray.
+The installer adds a Start menu shortcut; a desktop shortcut is optional. **Start with
+Windows** is a switch in Settings → Saved images, and setup offers the same switch. It
+uses the current-user Run key, not a Startup-folder shortcut, and upgrades keep your
+choice. Start the app from the Start menu; it runs in the system tray.
 Setup closes the running app automatically before upgrading and restarts the
 installed copy afterward. If you used an older portable EXE,
 stop that copy and remove old shortcuts. Your existing settings in

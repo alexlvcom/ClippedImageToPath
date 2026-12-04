@@ -101,6 +101,7 @@ internal sealed class ClipboardBridgeContext : ApplicationContext
     private Version? _lastOfferedUpdate;
     private SettingsWindow? _settingsWindow;
     private UpdateWindow? _updateWindow;
+    private readonly StartupManager _startup;
 
     private string? _pendingClipboardText;
     private Bitmap? _pendingClipboardImage;
@@ -124,6 +125,7 @@ internal sealed class ClipboardBridgeContext : ApplicationContext
     {
         _uiContext = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
         _settings = AppSettings.Load();
+        _startup = new StartupManager(Log);
         EnsureOutputDirectoryExists();
 
         _trayIcon = TrayIconFactory.CreateNormal();
@@ -452,7 +454,9 @@ internal sealed class ClipboardBridgeContext : ApplicationContext
             Running: () => _settings,
             Save: SaveSettingsDraft,
             CheckForUpdates: () => CheckForUpdatesAsync(true),
-            ManageServers: ShowRemoteServers);
+            ManageServers: ShowRemoteServers,
+            StartsWithWindows: _startup.IsEnabled,
+            SetStartWithWindows: enabled => _startup.SetEnabled(enabled, Environment.ProcessPath));
 
         // A copy, so Cancel really cancels.
         _settingsWindow = new SettingsWindow(_settings.Clone(), host);

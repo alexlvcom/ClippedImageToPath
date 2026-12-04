@@ -74,7 +74,9 @@ internal static class WindowRenderer
             Running: () => settings,
             Save: _ => "preview only",
             CheckForUpdates: () => Task.FromResult(new UpdateStatus(UpdateState.UpToDate, "Preview", "Preview")),
-            ManageServers: _ => { });
+            ManageServers: _ => { },
+            StartsWithWindows: false,
+            SetStartWithWindows: _ => null);
         var window = new SettingsWindow(settings.Clone(), host);
         Show(window);
         try

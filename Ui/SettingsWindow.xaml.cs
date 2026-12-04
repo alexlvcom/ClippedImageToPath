@@ -17,7 +17,9 @@ internal sealed record SettingsHost(
     Func<AppSettings> Running,
     Func<AppSettings, string?> Save,
     Func<Task<UpdateStatus>> CheckForUpdates,
-    Action<Window> ManageServers);
+    Action<Window> ManageServers,
+    bool StartsWithWindows,
+    Func<bool, string?> SetStartWithWindows);
 
 /// <summary>
 /// Settings: Saved images, Clipboard, Remote upload, Updates, Appearance, About and Diagnostics over
@@ -63,6 +65,8 @@ internal partial class SettingsWindow : ThemedWindow
             SmartPasteDetail.Text = "Unavailable: the Shift+Insert keyboard hook could not start";
         }
 
+        // Start with Windows lives in the Run key, not settings.json; it is applied on Save.
+        StartWithWindows.IsChecked = host.StartsWithWindows;
         Upload.IsChecked = draft.RemoteUploadEnabled;
         Remind.IsChecked = draft.RemoteUploadReminderEnabled;
         Minutes.Text = draft.RemoteUploadReminderMinutes.ToString();
@@ -71,7 +75,7 @@ internal partial class SettingsWindow : ThemedWindow
         RefreshServers();
         RefreshThemeHelp();
 
-        foreach (var box in new[] { Wsl, SmartPaste, Upload, Remind })
+        foreach (var box in new[] { StartWithWindows, Wsl, SmartPaste, Upload, Remind })
         {
             box.Checked += (_, _) => OnEdited();
             box.Unchecked += (_, _) => OnEdited();
@@ -175,6 +179,7 @@ internal partial class SettingsWindow : ThemedWindow
 
         var changes = 0;
         if (!string.Equals(_draft.OutputDirectory, _original.OutputDirectory, StringComparison.OrdinalIgnoreCase)) changes++;
+        if ((StartWithWindows.IsChecked == true) != _host.StartsWithWindows) changes++;
         if (_draft.ConvertToWslPath != _original.ConvertToWslPath) changes++;
         if (_draft.SmartPasteEnabled != _original.SmartPasteEnabled) changes++;
         if (_draft.RemoteUploadEnabled != _original.RemoteUploadEnabled) changes++;
@@ -246,6 +251,13 @@ internal partial class SettingsWindow : ThemedWindow
             MessageDialog.Show($"Could not save settings. Your changes are still open in this window.\n\n{error}",
                 MessageKind.Error, owner: this);
             return;
+        }
+
+        var wantStartup = StartWithWindows.IsChecked == true;
+        if (wantStartup != _host.StartsWithWindows && _host.SetStartWithWindows(wantStartup) is { } startupError)
+        {
+            MessageDialog.Show($"Settings were saved, but Start with Windows could not be changed.\n\n{startupError}",
+                MessageKind.Warning, owner: this);
         }
 
         _saved = true;
