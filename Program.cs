@@ -1,6 +1,7 @@
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
+using System.Runtime;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
@@ -83,6 +84,8 @@ internal sealed class ClipboardBridgeContext : ApplicationContext
     private readonly Icon _uploadingTrayIcon;
     private readonly System.Windows.Forms.Timer _deferredProcessTimer;
     private readonly System.Windows.Forms.Timer _clipboardInjectTimer;
+    private readonly System.Windows.Forms.Timer _memoryReleaseTimer;
+    private const int MemoryReleaseDelayMs = 3000;
     private readonly System.Windows.Forms.Timer _clipboardRestoreTimer;
     private readonly System.Windows.Forms.Timer _uploadStatusTimer;
     private readonly System.Windows.Forms.Timer _remoteUploadReminderTimer;
@@ -163,6 +166,12 @@ internal sealed class ClipboardBridgeContext : ApplicationContext
             Interval = ClipboardInjectDelayMs,
         };
         _clipboardInjectTimer.Tick += (_, _) => OnClipboardInjectTick();
+
+        _memoryReleaseTimer = new System.Windows.Forms.Timer
+        {
+            Interval = MemoryReleaseDelayMs,
+        };
+        _memoryReleaseTimer.Tick += (_, _) => ReleaseImageMemory();
 
         _clipboardRestoreTimer = new System.Windows.Forms.Timer
         {
@@ -250,6 +259,8 @@ internal sealed class ClipboardBridgeContext : ApplicationContext
             _deferredProcessTimer.Dispose();
             _clipboardInjectTimer.Stop();
             _clipboardInjectTimer.Dispose();
+            _memoryReleaseTimer.Stop();
+            _memoryReleaseTimer.Dispose();
             _clipboardRestoreTimer.Stop();
             _clipboardRestoreTimer.Dispose();
             _uploadStatusTimer.Stop();
@@ -584,7 +595,7 @@ internal sealed class ClipboardBridgeContext : ApplicationContext
                 : filePath;
             var quotedPath = QuoteForClipboard(clipboardPath);
             RememberSavedImage(imageHash, quotedPath, filePath);
-            ScheduleClipboardInject(quotedPath, image);
+            ScheduleClipboardInject(quotedPath, image, imageHash);
 
             CleanupOldFilesIfNeeded(outputDirectory);
             Log($"saved {filePath}");
@@ -671,7 +682,7 @@ internal sealed class ClipboardBridgeContext : ApplicationContext
                 : filePath;
             var quotedPath = QuoteForClipboard(clipboardPath);
             RememberSavedImage(imageHash, quotedPath, filePath);
-            ScheduleClipboardInject(quotedPath, image);
+            ScheduleClipboardInject(quotedPath, image, imageHash);
             CleanupOldFilesIfNeeded(outputDirectory);
             Log($"saved {filePath}");
             QueueRemoteUploadIfEnabled(filePath);
@@ -884,7 +895,13 @@ internal sealed class ClipboardBridgeContext : ApplicationContext
         // Active server can only be changed while remote upload is enabled.
         _activeServerMenuItem.Enabled = _settings.RemoteUploadEnabled && _settings.RemoteServers.Count > 0;
 
+        // Clear() only detaches items; dispose them so each menu opening does not leak handles.
+        var oldItems = _activeServerMenuItem.DropDownItems.Cast<ToolStripItem>().ToList();
         _activeServerMenuItem.DropDownItems.Clear();
+        foreach (var oldItem in oldItems)
+        {
+            oldItem.Dispose();
+        }
 
         if (_settings.RemoteServers.Count == 0)
         {
@@ -953,10 +970,10 @@ internal sealed class ClipboardBridgeContext : ApplicationContext
         _notifyIcon.Text = text.Length <= 63 ? text : text[..63];
     }
 
-    private void ScheduleClipboardInject(string text, Image image)
+    private void ScheduleClipboardInject(string text, Image image, string imageHash)
     {
         _lastInjectedClipboardText = text;
-        _lastInjectedImageSha256 = ComputeSha256Hex(EncodePng(image));
+        _lastInjectedImageSha256 = imageHash;
         _lastInjectedUtc = DateTime.UtcNow;
 
         _activeClipboardImage?.Dispose();
@@ -1178,7 +1195,7 @@ internal sealed class ClipboardBridgeContext : ApplicationContext
         }
         else
         {
-            ScheduleClipboardInject(quotedPath, image);
+            ScheduleClipboardInject(quotedPath, image, imageHash);
         }
 
         return true;
@@ -1265,11 +1282,28 @@ internal sealed class ClipboardBridgeContext : ApplicationContext
         return Path.Combine(outputDirectory, $"{baseName}_{suffix}{FileExtension}");
     }
 
-    private static byte[] EncodePng(Image image)
+    private byte[] EncodePng(Image image)
     {
         using var ms = new MemoryStream();
         image.Save(ms, ImageFormat.Png);
+        ScheduleImageMemoryRelease();
         return ms.ToArray();
+    }
+
+    // A screenshot's PNG buffers are tens of megabytes on the large object heap. The app then sits idle in the tray and
+    // allocates almost nothing, so a full collection never comes: the garbage stayed for days (1.4 GB after two days,
+    // of which 3.7 MB was live). Collect and compact once the burst of image work is over.
+    private void ScheduleImageMemoryRelease()
+    {
+        _memoryReleaseTimer.Stop();
+        _memoryReleaseTimer.Start();
+    }
+
+    private void ReleaseImageMemory()
+    {
+        _memoryReleaseTimer.Stop();
+        GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true);
     }
 
     private static string ComputeSha256Hex(byte[] bytes)
@@ -1338,7 +1372,9 @@ internal sealed class ClipboardBridgeContext : ApplicationContext
                     return null;
                 }
 
-                var img = Clipboard.GetImage();
+                // GetImage returns a new GDI+ bitmap each call; dispose it after copying or every
+                // clipboard image leaks its full native pixel buffer until a finalizer happens to run.
+                using var img = Clipboard.GetImage();
                 if (img is null)
                 {
                     return null;

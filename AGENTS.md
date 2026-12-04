@@ -28,7 +28,7 @@
 - Default to a current-user installation without elevation at `%LOCALAPPDATA%\Programs\Clipped Image to Path`.
 - The installed EXE is `%LOCALAPPDATA%\Programs\Clipped Image to Path\ClippedImageToPath.exe`. For the local Windows account this is `C:\Users\Standfest\AppData\Local\Programs\Clipped Image to Path\ClippedImageToPath.exe`.
 - Deploy through the installer. Stop the running app first, run setup, and restart the installed EXE. Do not deploy to or restart the old source-tree `bin` copy.
-- Preserve existing sign-in behavior by selecting the installer's `startup` task when a startup shortcut already exists. Shortcuts must target the installed EXE.
+- The installer's `startup` task mirrors whether the Startup-folder shortcut exists now, not the task selection Inno Setup remembers: setup preselects it from the shortcut, an explicit `/TASKS` or `/MERGETASKS` wins, and an unselected task removes the shortcut. A shortcut the user removed stays removed after an upgrade. Shortcuts must target the installed EXE.
 - Keep user settings in `%APPDATA%\ClippedImageToPath`; upgrades and uninstall must preserve them.
 - Setup and uninstall close the app through `WM_CLOSE` on `ClippedImageToPathListener`, then wait for its mutex to be released. Keep this wired to the same clean exit as the tray menu. Setup uses `PrepareToInstall` and restarts a previously running app after upgrade. Do not add an `AppMutex` directive that prompts before automatic shutdown.
 - Label the installer autostart task "Start with Windows".
