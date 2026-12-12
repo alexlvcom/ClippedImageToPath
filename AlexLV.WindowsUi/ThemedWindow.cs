@@ -1,4 +1,4 @@
-// AlexLV Windows UI kit. Canonical copy: C:\projects\AlexLV.WindowsUi (see README.md).
+// AlexLV Windows UI kit. Canonical copy: windows/AlexLV.WindowsUi in the private utils repository (see README.md).
 using System;
 using System.Windows;
 using System.Windows.Controls;

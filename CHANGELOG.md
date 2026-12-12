@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.8 - 2026-12-12
+
+### Main changes
+
+- Use subtle background feedback for buttons and dropdowns. Text fields keep a stable background.
+
 ## 1.8.7 - 2026-12-04
 
 ### Main changes

@@ -1,4 +1,4 @@
-// AlexLV Windows UI kit. Canonical copy: C:\projects\AlexLV.WindowsUi (see README.md).
+// AlexLV Windows UI kit. Canonical copy: windows/AlexLV.WindowsUi in the private utils repository (see README.md).
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -140,6 +140,13 @@ public static class ThemeManager
         var accent = dark ? _accent.Dark : _accent.Light;
         Set(resources, "Accent", accent);
         Set(resources, "OnAccent", dark ? _accent.OnDark : _accent.OnLight);
+        Set(resources, "FieldFill", AccentColors.Parse(dark ? "#222326" : "#FFFFFF"));
+        Set(resources, "ControlHover", AccentColors.Parse(dark ? "#3D3D3D" : "#E3E7EC"));
+        Set(resources, "ControlFocus", AccentColors.Parse(dark ? "#37404E" : "#DBE9FB"));
+        Set(resources, "ArrowFill", AccentColors.Parse(dark ? "#495A74" : "#C0DAF8"));
+        Set(resources, "ArrowInk", AccentColors.Parse(dark ? "#B6D3FF" : "#004D9E"));
+        Set(resources, "ButtonHoverOverlay", dark ? Color.FromArgb(20, 255, 255, 255) : Color.FromArgb(25, 30, 65, 110));
+        Set(resources, "ButtonFocusOverlay", dark ? Color.FromArgb(50, 100, 145, 210) : Color.FromArgb(40, 35, 115, 230));
         Set(resources, "Selection", Color.FromArgb(dark ? (byte)0x2E : (byte)0x24, accent.R, accent.G, accent.B));
 
         foreach (Window window in System.Windows.Application.Current!.Windows) ApplyTitleBar(window);

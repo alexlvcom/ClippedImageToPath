@@ -85,7 +85,7 @@ It lives in `AppInfo.DisplayName` (`AppInfo.cs`).
 The tray icon, clipboard listener, paste hook and message loop are WinForms (`Program.cs`).
 Every window is WPF in `Ui/` (Settings, Remote Servers, the server editor, the update
 dialog), styled by the shared AlexLV Windows UI kit vendored unchanged in
-`AlexLV.WindowsUi/`; its canonical copy is `C:projectsAlexLV.WindowsUi`. Windows derive
+`AlexLV.WindowsUi/`; its canonical copy is `private utils repository’s windows/AlexLV.WindowsUi`. Windows derive
 from `ThemedWindow`, messages use `MessageDialog`, and the tray menu is drawn by
 `TrayMenuStyler`. The approved design is `design/ui-redesign.html`.
 The app version comes from the `.csproj` and release notes from the embedded `CHANGELOG.md`
@@ -99,3 +99,7 @@ The one-word `ClippedImageToPath` is reserved for identifiers — the assembly, 
 executable, the single-instance mutex, the listener window caption, and the
 `%APPDATA%\ClippedImageToPath` settings folder, which must not change or existing
 settings would be orphaned.
+
+## Windows Control Interaction Feedback
+
+- Apply **Control Interaction Feedback** in the [Windows application standards](https://alexlv.com/docs/windows-apps-common-standards.md). The tracked kit and scaffold are in the private utils repository at `windows/AlexLV.WindowsUi`. Use Astro Culler as the approved interaction reference and run the kit's regression check before synchronization.
