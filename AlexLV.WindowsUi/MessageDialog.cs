@@ -100,13 +100,18 @@ public static class MessageDialog
         foreach (var (text, value) in specs)
         {
             var button = new Button { Content = text, Margin = new Thickness(8, 0, 0, 0), IsDefault = value == defaultResult, IsCancel = value == negative };
-            if (value == specs[0].Result) button.SetResourceReference(FrameworkElement.StyleProperty, "PrimaryButton");
             button.Click += (_, _) => { result = value; window.Close(); };
-            if (button.IsDefault) defaultButton = button;
+            if (button.IsDefault)
+            {
+                button.SetResourceReference(FrameworkElement.StyleProperty, "PrimaryButton");
+                defaultButton = button;
+            }
             buttonRow.Children.Add(button);
         }
 
         window.Content = root;
+        // Keep the visual primary action, initial keyboard focus and Enter in sync.
+        FocusManager.SetFocusedElement(window, defaultButton);
         window.Loaded += (_, _) => defaultButton?.Focus();
         window.KeyDown += (_, e) => { if (e.Key == Key.Escape) { result = negative; window.Close(); } };
         window.ShowDialog();

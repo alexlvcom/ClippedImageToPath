@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.9 - 2026-12-13
+
+### Main changes
+
+- Confirmation dialogs highlight the button that Enter activates. Escape cancels.
+
 ## 1.8.8 - 2026-12-12
 
 ### Main changes

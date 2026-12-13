@@ -149,7 +149,7 @@ internal partial class RemoteServersWindow : ThemedWindow
     {
         var server = Selected;
         if (server is null) return;
-        if (MessageDialog.Show($"Remove server '{server.Name}'?", MessageKind.Question, MessageButtons.YesNo, this, defaultIsNegative: true)
+        if (MessageDialog.Show($"Remove server '{server.Name}'?", MessageKind.Question, MessageButtons.YesNo, this)
             != MessageResult.Yes) return;
 
         var index = List.SelectedIndex;
