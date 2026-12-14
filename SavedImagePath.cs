@@ -17,8 +17,11 @@ internal sealed class SavedImagePath(string quotedPath, string filePath)
     }
 
     internal string ForPaste(AppSettings settings) =>
-        _remote != null && settings.RemoteUploadEnabled && settings.GetActiveServer() is { } server
+        _remote != null && settings.RemoteUploadEnabled && settings.CopyRemotePathAfterUpload
+            && settings.GetActiveServer() is { } server
             && _destination == UploadDestination.From(server) ? _remote : QuotedPath;
+
+    internal bool OwnsText(string? text) => text != null && (text == QuotedPath || text == _remote);
 
     internal static string AbsoluteRemotePath(string workingDirectory, string path)
     {

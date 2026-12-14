@@ -68,6 +68,7 @@ internal partial class SettingsWindow : ThemedWindow
         // Start with Windows lives in the Run key, not settings.json; it is applied on Save.
         StartWithWindows.IsChecked = host.StartsWithWindows;
         Upload.IsChecked = draft.RemoteUploadEnabled;
+        CopyRemotePath.IsChecked = draft.CopyRemotePathAfterUpload;
         Remind.IsChecked = draft.RemoteUploadReminderEnabled;
         Minutes.Text = draft.RemoteUploadReminderMinutes.ToString();
         Frequency.SelectedIndex = Math.Max(0, Array.IndexOf(Frequencies, UpdateSchedule.Normalize(draft.UpdateCheckFrequency)));
@@ -75,7 +76,7 @@ internal partial class SettingsWindow : ThemedWindow
         RefreshServers();
         RefreshThemeHelp();
 
-        foreach (var box in new[] { StartWithWindows, Wsl, SmartPaste, Upload, Remind })
+        foreach (var box in new[] { StartWithWindows, Wsl, SmartPaste, Upload, CopyRemotePath, Remind })
         {
             box.Checked += (_, _) => OnEdited();
             box.Unchecked += (_, _) => OnEdited();
@@ -159,6 +160,8 @@ internal partial class SettingsWindow : ThemedWindow
         if (_loading) return;
 
         var uploadOn = Upload.IsChecked == true;
+        CopyRemotePath.IsEnabled = uploadOn;
+        CopyRemoteDescription.Opacity = uploadOn ? 1 : 0.45;
         Remind.IsEnabled = uploadOn;
         RemindLabel.Opacity = uploadOn ? 1 : 0.45;
         var minutesOn = uploadOn && Remind.IsChecked == true;
@@ -169,6 +172,7 @@ internal partial class SettingsWindow : ThemedWindow
         _draft.ConvertToWslPath = Wsl.IsChecked == true;
         _draft.SmartPasteEnabled = SmartPaste.IsChecked == true;
         _draft.RemoteUploadEnabled = uploadOn;
+        _draft.CopyRemotePathAfterUpload = CopyRemotePath.IsChecked == true;
         _draft.RemoteUploadReminderEnabled = Remind.IsChecked == true;
         if (TryReadMinutes(out var minutes)) _draft.RemoteUploadReminderMinutes = minutes;
         _draft.UpdateCheckFrequency = Frequencies[Math.Max(0, Frequency.SelectedIndex)];
@@ -182,6 +186,7 @@ internal partial class SettingsWindow : ThemedWindow
         if ((StartWithWindows.IsChecked == true) != _host.StartsWithWindows) changes++;
         if (_draft.ConvertToWslPath != _original.ConvertToWslPath) changes++;
         if (_draft.SmartPasteEnabled != _original.SmartPasteEnabled) changes++;
+        if (_draft.CopyRemotePathAfterUpload != _original.CopyRemotePathAfterUpload) changes++;
         if (_draft.RemoteUploadEnabled != _original.RemoteUploadEnabled) changes++;
         if (_draft.RemoteUploadReminderEnabled != _original.RemoteUploadReminderEnabled) changes++;
         if (Minutes.Text.Trim() != _original.RemoteUploadReminderMinutes.ToString()) changes++;

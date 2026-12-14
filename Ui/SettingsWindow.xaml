@@ -127,6 +127,16 @@
                   </StackPanel>
                 </DockPanel>
               </Border>
+              <Border Style="{StaticResource CardRow}" MouseLeftButtonUp="Row_Click" Background="Transparent">
+                <DockPanel>
+                  <CheckBox x:Name="CopyRemotePath" DockPanel.Dock="Right" Style="{StaticResource ToggleSwitch}"
+                            AutomationProperties.Name="Copy remote path after upload"/>
+                  <StackPanel x:Name="CopyRemoteDescription" VerticalAlignment="Center">
+                    <TextBlock Text="Copy remote path after upload"/>
+                    <TextBlock Text="Turn off to keep uploading and paste the local or WSL path." Style="{StaticResource MutedText}" TextWrapping="Wrap"/>
+                  </StackPanel>
+                </DockPanel>
+              </Border>
               <Border Style="{StaticResource CardRow}" x:Name="RemindRow"
                       ToolTip="Remind you that remote upload is still on so you can disable it when no longer needed.">
                 <DockPanel>

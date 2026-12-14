@@ -31,6 +31,8 @@ internal sealed class AppSettings
 
     public bool RemoteUploadEnabled { get; set; }
 
+    public bool CopyRemotePathAfterUpload { get; set; } = true;
+
     public bool RemoteUploadReminderEnabled { get; set; } = true;
 
     public int RemoteUploadReminderMinutes { get; set; } = DefaultRemoteUploadReminderMinutes;

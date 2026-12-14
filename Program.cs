@@ -472,7 +472,7 @@ internal sealed class ClipboardBridgeContext : ApplicationContext
     {
         var previous = (
             _settings.OutputDirectory, _settings.ConvertToWslPath, _settings.SmartPasteEnabled,
-            _settings.RemoteUploadEnabled, _settings.RemoteUploadReminderEnabled,
+            _settings.RemoteUploadEnabled, _settings.CopyRemotePathAfterUpload, _settings.RemoteUploadReminderEnabled,
             _settings.RemoteUploadReminderMinutes, _settings.UpdateCheckFrequency, _settings.Theme);
         try
         {
@@ -482,6 +482,7 @@ internal sealed class ClipboardBridgeContext : ApplicationContext
             _settings.ConvertToWslPath = draft.ConvertToWslPath;
             _settings.SmartPasteEnabled = draft.SmartPasteEnabled;
             _settings.RemoteUploadEnabled = draft.RemoteUploadEnabled;
+            _settings.CopyRemotePathAfterUpload = draft.CopyRemotePathAfterUpload;
             _settings.RemoteUploadReminderEnabled = draft.RemoteUploadReminderEnabled;
             _settings.RemoteUploadReminderMinutes = draft.RemoteUploadReminderMinutes;
             _settings.UpdateCheckFrequency = draft.UpdateCheckFrequency;
@@ -491,7 +492,7 @@ internal sealed class ClipboardBridgeContext : ApplicationContext
         catch (Exception ex)
         {
             (_settings.OutputDirectory, _settings.ConvertToWslPath, _settings.SmartPasteEnabled,
-                _settings.RemoteUploadEnabled, _settings.RemoteUploadReminderEnabled,
+                _settings.RemoteUploadEnabled, _settings.CopyRemotePathAfterUpload, _settings.RemoteUploadReminderEnabled,
                 _settings.RemoteUploadReminderMinutes, _settings.UpdateCheckFrequency, _settings.Theme) = previous;
             Log($"settings save failed: {ex.Message}");
             return ex.Message;
@@ -502,6 +503,7 @@ internal sealed class ClipboardBridgeContext : ApplicationContext
         UpdateRemoteUploadReminderTimer();
         RefreshIdleTrayIcon();
         ThemeManager.Apply(_settings.Theme);
+        RefreshCombinedClipboardPath();
         Log("settings updated");
         return null;
     }
@@ -530,6 +532,7 @@ internal sealed class ClipboardBridgeContext : ApplicationContext
             return null;
         }) { Owner = owner };
         window.ShowDialog();
+        RefreshCombinedClipboardPath();
         RefreshIdleTrayIcon();
     }
 
@@ -766,15 +769,21 @@ internal sealed class ClipboardBridgeContext : ApplicationContext
     {
         // Update just the entry that started this upload. Smart paste resolves it at key-down.
         image.Uploaded(destination, remotePath);
+        RefreshCombinedClipboardPath(image);
+    }
+
+    private void RefreshCombinedClipboardPath(SavedImagePath? completed = null)
+    {
         if ((_settings.SmartPasteEnabled && _pasteMonitor != null) || _pendingClipboardImage != null
             || _activeClipboardImage == null || _activeClipboardImageSha256 is not { } hash
-            || !_recentSavedImages.TryGetValue(hash, out var active) || active != image
+            || !_recentSavedImages.TryGetValue(hash, out var image) || (completed != null && image != completed)
             || _temporaryPathSequence != 0 || _activeClipboardSequence != NativeMethods.GetClipboardSequenceNumber())
             return;
 
-        // In combined image+text mode only refresh the exact local clip we injected.
+        // Only update our own combined clip, never text copied since the screenshot.
         var path = image.ForPaste(_settings);
-        if (path == image.QuotedPath || TryGetClipboardText() != image.QuotedPath
+        var current = TryGetClipboardText();
+        if (path == current || !image.OwnsText(current)
             || _activeClipboardSequence != NativeMethods.GetClipboardSequenceNumber()) return;
         if (TrySetClipboardContent(path, _activeClipboardImage, _activeClipboardSequence))
         {
@@ -852,6 +861,7 @@ internal sealed class ClipboardBridgeContext : ApplicationContext
     {
         _settings.RemoteUploadEnabled = !_settings.RemoteUploadEnabled;
         TrySaveSettings("remote upload toggle");
+        RefreshCombinedClipboardPath();
         RefreshIdleTrayIcon();
         RebuildActiveServerMenu();
         Log($"remote upload {(_settings.RemoteUploadEnabled ? "enabled" : "disabled")}");
@@ -958,6 +968,7 @@ internal sealed class ClipboardBridgeContext : ApplicationContext
             {
                 _settings.ActiveServer = captured.Name;
                 TrySaveSettings("active server");
+                RefreshCombinedClipboardPath();
                 RefreshIdleTrayIcon();
                 Log($"active server -> {captured.Name}");
             };

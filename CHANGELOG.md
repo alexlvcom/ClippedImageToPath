@@ -4,7 +4,7 @@
 
 ### Main changes
 
-- Shift+Insert uses the remote file path after a successful upload to the active server. Until then, it keeps the local or WSL path.
+- Remote upload now has a **Copy remote path after upload** switch. By default, Shift+Insert uses the server path after upload succeeds. Turn it off to keep pasting local or WSL paths while uploading.
 - Confirmation dialogs highlight the button that Enter activates. Escape cancels.
 - Updated the SSH.NET library used for SFTP to 2026.0.1.
 
