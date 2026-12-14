@@ -4,7 +4,9 @@
 
 ### Main changes
 
+- Shift+Insert uses the remote file path after a successful upload to the active server. Until then, it keeps the local or WSL path.
 - Confirmation dialogs highlight the button that Enter activates. Escape cancels.
+- Updated the SSH.NET library used for SFTP to 2026.0.1.
 
 ## 1.8.8 - 2026-12-12
 

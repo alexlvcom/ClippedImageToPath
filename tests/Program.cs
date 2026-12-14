@@ -20,6 +20,30 @@ JsonElement Release(string tag = "v1.8.0", bool prerelease = false, string? hash
         }
     });
 void Check(bool pass, string message) { if (!pass) throw new Exception(message); Console.WriteLine("PASS: " + message); }
+{
+    var first = new RemoteServer { Name = "First", Host = "one", RemoteDirectory = "/work shots" };
+    var second = new RemoteServer { Name = "Second", Host = "two" };
+    var options = new AppSettings { RemoteUploadEnabled = true, RemoteServers = [first, second], ActiveServer = first.Name };
+    var older = new SavedImagePath("\"/mnt/c/a.png\"", @"C:\a.png");
+    var newer = new SavedImagePath("\"/mnt/c/b.png\"", @"C:\b.png");
+    var target = UploadDestination.From(first);
+    Check(older.ForPaste(options) == older.QuotedPath, "pending or failed upload keeps local WSL path");
+    newer.Uploaded(target, "/work shots/b.png");
+    older.Uploaded(target, "/work shots/a.png");
+    Check(newer.ForPaste(options) == "\"/work shots/b.png\"", "late older upload cannot change newer path");
+    Check(older.ForPaste(options) == "\"/work shots/a.png\"", "history resolves the matching remote image");
+    options.ActiveServer = second.Name;
+    Check(newer.ForPaste(options) == newer.QuotedPath, "different server uses local path");
+    options.ActiveServer = first.Name;
+    first.RemoteDirectory = "/elsewhere";
+    Check(newer.ForPaste(options) == newer.QuotedPath, "edited profile ignores previous destination");
+    first.RemoteDirectory = target.Directory;
+    options.RemoteUploadEnabled = false;
+    Check(newer.ForPaste(options) == newer.QuotedPath, "disabled upload uses local path");
+    Check(SavedImagePath.AbsoluteRemotePath("/home/test", "./a.png") == "/home/test/a.png", "relative path uses upload working directory");
+    Check(SavedImagePath.AbsoluteRemotePath("/home/test", "/data/a.png") == "/data/a.png", "absolute path stays unchanged");
+    Check(SavedImagePath.CombineRemotePath("/", "a.png") == "/a.png", "remote root stays absolute");
+}
 var now = new DateTime(2026, 1, 31, 12, 0, 0, DateTimeKind.Utc);
 Check(UpdateSchedule.NextCheck(now, UpdateCheckFrequency.Hourly) == now.AddHours(1), "hourly schedule");
 Check(UpdateSchedule.NextCheck(now, UpdateCheckFrequency.Daily) == now.AddDays(1), "daily default schedule");

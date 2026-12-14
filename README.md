@@ -38,6 +38,7 @@ and it can open exactly what you are looking at.
 - **Smart paste** — the image stays on the clipboard for Teams, Gmail and other GUI apps; `Shift+Insert` supplies the quoted path instead.
 - **WSL mode** — pastes `/mnt/c/...` instead of `C:\...`.
 - **Remote upload** over SFTP, FTP or FTPS, with multiple named server profiles and a per-profile connection test.
+- Once an upload succeeds, Shift+Insert uses the quoted path on the active server. While pending, on failure, or with uploads off, it uses the local or WSL path. Configure an absolute remote directory visible to your SSH shell. FTP paths can differ from shell paths.
 - **Encrypted passwords** — server credentials are protected with Windows DPAPI, per user and machine.
 - **Optional reminders** while remote upload is on, so you do not leave it running by accident.
 - Leaves ordinary text clipboard entries untouched, with loop prevention, debounce, retry and dedupe hashing.

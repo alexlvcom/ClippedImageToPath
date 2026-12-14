@@ -112,7 +112,7 @@ internal sealed class ClipboardBridgeContext : ApplicationContext
     private string? _activeClipboardImageSha256;
     private uint _activeClipboardSequence;
     private uint _temporaryPathSequence;
-    private readonly Dictionary<string, (string QuotedPath, string FilePath)> _recentSavedImages = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, SavedImagePath> _recentSavedImages = new(StringComparer.Ordinal);
     private readonly Queue<string> _recentSavedImageOrder = new();
     private ToolStripMenuItem? _remoteUploadStatusMenuItem;
     private ToolStripMenuItem? _activeServerMenuItem;
@@ -603,7 +603,7 @@ internal sealed class ClipboardBridgeContext : ApplicationContext
 
             CleanupOldFilesIfNeeded(outputDirectory);
             Log($"saved {filePath}");
-            QueueRemoteUploadIfEnabled(filePath);
+            QueueRemoteUploadIfEnabled(_recentSavedImages[imageHash]);
         }
         catch (Exception ex)
         {
@@ -689,7 +689,7 @@ internal sealed class ClipboardBridgeContext : ApplicationContext
             ScheduleClipboardInject(quotedPath, image, imageHash);
             CleanupOldFilesIfNeeded(outputDirectory);
             Log($"saved {filePath}");
-            QueueRemoteUploadIfEnabled(filePath);
+            QueueRemoteUploadIfEnabled(_recentSavedImages[imageHash]);
         }
         catch (Exception ex)
         {
@@ -723,7 +723,7 @@ internal sealed class ClipboardBridgeContext : ApplicationContext
         }
     }
 
-    private void QueueRemoteUploadIfEnabled(string filePath)
+    private void QueueRemoteUploadIfEnabled(SavedImagePath image)
     {
         if (!_settings.RemoteUploadEnabled)
         {
@@ -736,12 +736,15 @@ internal sealed class ClipboardBridgeContext : ApplicationContext
             return;
         }
 
+        var filePath = image.FilePath;
+        var destination = UploadDestination.From(_settings.GetActiveServer()!);
         BeginUploadStatus();
         _ = Task.Run(() =>
         {
             try
             {
                 var remotePath = RemoteUploader.UploadFile(filePath, config);
+                _uiContext.Post(_ => CompleteUpload(image, destination, remotePath), null);
                 Log($"uploaded {filePath} -> {remotePath}");
             }
             catch (Exception ex)
@@ -753,6 +756,32 @@ internal sealed class ClipboardBridgeContext : ApplicationContext
                 FinishUploadStatus();
             }
         });
+    }
+
+    private string PastePath(string localPath) =>
+        _activeClipboardImageSha256 is { } hash && _recentSavedImages.TryGetValue(hash, out var saved)
+            && saved.QuotedPath == localPath ? saved.ForPaste(_settings) : localPath;
+
+    private void CompleteUpload(SavedImagePath image, UploadDestination destination, string remotePath)
+    {
+        // Update just the entry that started this upload. Smart paste resolves it at key-down.
+        image.Uploaded(destination, remotePath);
+        if ((_settings.SmartPasteEnabled && _pasteMonitor != null) || _pendingClipboardImage != null
+            || _activeClipboardImage == null || _activeClipboardImageSha256 is not { } hash
+            || !_recentSavedImages.TryGetValue(hash, out var active) || active != image
+            || _temporaryPathSequence != 0 || _activeClipboardSequence != NativeMethods.GetClipboardSequenceNumber())
+            return;
+
+        // In combined image+text mode only refresh the exact local clip we injected.
+        var path = image.ForPaste(_settings);
+        if (path == image.QuotedPath || TryGetClipboardText() != image.QuotedPath
+            || _activeClipboardSequence != NativeMethods.GetClipboardSequenceNumber()) return;
+        if (TrySetClipboardContent(path, _activeClipboardImage, _activeClipboardSequence))
+        {
+            _lastInjectedClipboardText = path;
+            _lastInjectedUtc = DateTime.UtcNow;
+            _activeClipboardSequence = NativeMethods.GetClipboardSequenceNumber();
+        }
     }
 
     private void BeginUploadStatus()
@@ -1089,7 +1118,7 @@ internal sealed class ClipboardBridgeContext : ApplicationContext
                 _activeClipboardImageSha256 = ComputeSha256Hex(EncodePng(_pendingClipboardImage));
             }
 
-            var activePath = _activeClipboardPath ?? _pendingClipboardText;
+            var activePath = PastePath(_activeClipboardPath ?? _pendingClipboardText);
             var clipboardSet = _settings.SmartPasteEnabled && _pasteMonitor is not null
                 ? TrySetClipboardImage(_activeClipboardImage)
                 : TrySetClipboardContent(activePath, _activeClipboardImage);
@@ -1133,6 +1162,7 @@ internal sealed class ClipboardBridgeContext : ApplicationContext
             return;
         }
 
+        activePath = PastePath(activePath);
         _lastInjectedClipboardText = activePath;
         _lastInjectedUtc = DateTime.UtcNow;
         if (!TrySetClipboardText(activePath))
@@ -1165,7 +1195,7 @@ internal sealed class ClipboardBridgeContext : ApplicationContext
             _recentSavedImageOrder.Enqueue(imageHash);
         }
 
-        _recentSavedImages[imageHash] = (quotedPath, filePath);
+        _recentSavedImages[imageHash] = new SavedImagePath(quotedPath, filePath);
         while (_recentSavedImageOrder.Count > RecentSavedImageLimit)
         {
             _ = _recentSavedImages.Remove(_recentSavedImageOrder.Dequeue());
@@ -1412,12 +1442,13 @@ internal sealed class ClipboardBridgeContext : ApplicationContext
         return null;
     }
 
-    private static bool TrySetClipboardContent(string text, Image image)
+    private static bool TrySetClipboardContent(string text, Image image, uint? expectedSequence = null)
     {
         for (var i = 0; i < ClipboardRetryCount; i++)
         {
             try
             {
+                if (expectedSequence.HasValue && NativeMethods.GetClipboardSequenceNumber() != expectedSequence) return false;
                 // Keep image data so clipboard managers can still treat this as an image clip,
                 // and add text so terminals paste the saved file path.
                 var data = new DataObject();
@@ -1574,7 +1605,7 @@ internal static class RemoteUploader
     private static string SftpUploadFile(string localFilePath, RemoteUploadConfig config)
     {
         var fileName = Path.GetFileName(localFilePath);
-        var remotePath = CombineRemotePath(config.RemoteDirectory, fileName);
+        var remotePath = SavedImagePath.CombineRemotePath(config.RemoteDirectory, fileName);
 
         using var client = CreateSftpClient(config);
         client.Connect();
@@ -1587,7 +1618,7 @@ internal static class RemoteUploader
 
             using var stream = File.OpenRead(localFilePath);
             client.UploadFile(stream, remotePath, true);
-            return remotePath;
+            return SavedImagePath.AbsoluteRemotePath(client.WorkingDirectory, remotePath);
         }
         finally
         {
@@ -1626,7 +1657,7 @@ internal static class RemoteUploader
     private static string FtpUploadFile(string localFilePath, RemoteUploadConfig config)
     {
         var fileName = Path.GetFileName(localFilePath);
-        var remotePath = CombineRemotePath(config.RemoteDirectory, fileName);
+        var remotePath = SavedImagePath.CombineRemotePath(config.RemoteDirectory, fileName);
 
         using var client = CreateFtpClient(config);
         client.Connect();
@@ -1638,12 +1669,12 @@ internal static class RemoteUploader
             }
 
             var status = client.UploadFile(localFilePath, remotePath, FtpRemoteExists.Overwrite, createRemoteDir: false);
-            if (status == FtpStatus.Failed)
+            if (status != FtpStatus.Success)
             {
                 throw new IOException($"FTP upload failed: {remotePath}");
             }
 
-            return remotePath;
+            return remotePath.StartsWith('/') ? remotePath : SavedImagePath.AbsoluteRemotePath(client.GetWorkingDirectory(), remotePath);
         }
         finally
         {
@@ -1673,11 +1704,7 @@ internal static class RemoteUploader
         return client;
     }
 
-    private static string CombineRemotePath(string directory, string fileName)
-    {
-        var trimmed = directory.TrimEnd('/');
-        return string.IsNullOrEmpty(trimmed) ? fileName : $"{trimmed}/{fileName}";
-    }
+
 }
 
 internal sealed class ClipboardListenerWindow : NativeWindow, IDisposable

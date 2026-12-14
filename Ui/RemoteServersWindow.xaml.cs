@@ -25,11 +25,11 @@ internal partial class RemoteServersWindow : ThemedWindow
         _servers = running.RemoteServers.Select(s => s.Clone()).ToList();
         _active = _originalActive = running.ActiveServer;
         _save = save;
-        Reload(_servers.FindIndex(s => IsActive(s)));
+        Reload(_servers.FindIndex(s => IsActiveServer(s)));
         Loaded += (_, _) => List.Focus();
     }
 
-    private bool IsActive(RemoteServer server) => string.Equals(server.Name, _active, StringComparison.Ordinal);
+    private bool IsActiveServer(RemoteServer server) => string.Equals(server.Name, _active, StringComparison.Ordinal);
 
     private RemoteServer? Selected => List.SelectedIndex >= 0 && List.SelectedIndex < _servers.Count ? _servers[List.SelectedIndex] : null;
 
@@ -45,7 +45,7 @@ internal partial class RemoteServersWindow : ThemedWindow
 
     private FrameworkElement Row(RemoteServer server)
     {
-        var active = IsActive(server);
+        var active = IsActiveServer(server);
         var dot = new Ellipse { Width = 10, Height = 10, StrokeThickness = 2, Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
         dot.SetResourceReference(Shape.StrokeProperty, active ? "Accent" : "Border");
         if (active) dot.SetResourceReference(Shape.FillProperty, "Accent");
@@ -93,7 +93,7 @@ internal partial class RemoteServersWindow : ThemedWindow
     {
         var has = Selected is not null;
         EditButton.IsEnabled = RemoveButton.IsEnabled = TestButton.IsEnabled = has;
-        ActiveButton.IsEnabled = has && !IsActive(Selected!);
+        ActiveButton.IsEnabled = has && !IsActiveServer(Selected!);
     }
 
     private void List_SelectionChanged(object sender, SelectionChangedEventArgs e) => UpdateButtons();
@@ -153,7 +153,7 @@ internal partial class RemoteServersWindow : ThemedWindow
             != MessageResult.Yes) return;
 
         var index = List.SelectedIndex;
-        var wasActive = IsActive(server);
+        var wasActive = IsActiveServer(server);
         _servers.Remove(server);
         if (wasActive) _active = _servers.Count > 0 ? _servers[0].Name : string.Empty;
         _changed = true;

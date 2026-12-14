@@ -12,6 +12,7 @@
     <Using Include="System.Net.Http" />
     <Compile Include="../UpdateService.cs" Link="UpdateService.cs" />
     <Compile Include="../UpdateSchedule.cs" Link="UpdateSchedule.cs" />
+    <Compile Include="../SavedImagePath.cs" Link="SavedImagePath.cs" />
     <Compile Include="../AppSettings.cs" Link="AppSettings.cs" />
     <Compile Include="../Changelog.cs" Link="Changelog.cs" />
     <Compile Include="../UpdateMessages.cs" Link="UpdateMessages.cs" />
